@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KING BINGO PRO - Final</title>
+    <style>
+        :root { --gold: #ffcc00; --bg: #0b0e11; --accent: #18a689; --red: #ff3333; }
+        body { background: var(--bg); color: white; font-family: sans-serif; margin: 0; overflow: hidden; user-select: none; }
+        
+        /* Point 2 & 14: Admin Double Tap Zone */
+        .header { display: grid; grid-template-columns: repeat(4, 1fr); background: #000; padding: 15px 5px; border-bottom: 2px solid var(--gold); text-align: center; }
+        .header div { font-size: 10px; color: #888; }
+        .header b { display: block; color: var(--gold); font-size: 15px; }
+
+        /* Point 6: No Scroll Play Area */
+        .play-area { height: calc(100vh - 250px); display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 15px; overflow: hidden; }
+        .bingo-card { background: white; color: black; width: 98%; border-radius: 12px; padding: 8px; box-sizing: border-box; }
+        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+        .cell { border: 1px solid #ccc; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; border-radius: 4px; }
+        .cell.marked { background: var(--accent) !important; color: white; }
+        .cell.star { background: #ffcc00; color: black; font-size: 12px; }
+
+        /* Point 6: Calling Section */
+        .call-section { display: flex; align-items: center; justify-content: space-around; background: #000; padding: 10px; border-bottom: 1px solid #333; }
+        #big-num { font-size: 60px; color: var(--gold); font-weight: bold; }
+        .history { display: flex; gap: 5px; overflow-x: auto; max-width: 60%; }
+        .h-ball { background: #222; min-width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid var(--gold); color: var(--gold); font-size: 14px; }
+
+        /* Footer & Bingo Button (Point 13) */
+        .footer { position: fixed; bottom: 0; width: 100%; padding: 15px; background: #000; box-sizing: border-box; }
+        .bingo-btn { background: linear-gradient(180deg, #f39c12, #d35400); color: white; width: 100%; height: 55px; border-radius: 12px; border: none; font-size: 24px; font-weight: bold; margin-bottom: 10px; display: none; box-shadow: 0 4px 0 #a04000; }
+        .btn-row { display: flex; gap: 10px; }
+        .btn { flex: 1; padding: 15px; border-radius: 10px; border: none; font-weight: bold; font-size: 15px; cursor: pointer; }
+
+        /* Auth Screen (Point 1) */
+        .screen { position: fixed; inset: 0; background: var(--bg); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .input-group { width: 85%; margin-bottom: 15px; }
+        input { width: 100%; padding: 15px; border-radius: 10px; border: 1px solid #333; background: #000; color: #fff; text-align: center; font-size: 18px; }
+
+        .hidden { display: none !important; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.96); z-index: 10000; display: flex; align-items: center; justify-content: center; }
+        .win-box { background: white; color: black; padding: 25px; border-radius: 20px; width: 85%; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen" class="screen">
+    <h1 style="color: var(--gold); font-size: 45px; margin-bottom: 5px;">KING BINGO</h1>
+    <p style="color: #666; margin-bottom: 25px;">Bonus 50 ETB for New Players!</p>
+    <div class="input-group"><input type="text" id="nick" placeholder="Nick Name"></div>
+    <div class="input-group"><input type="number" id="phone" placeholder="Phone Number"></div>
+    <button class="btn" style="background: var(--accent); color: white; width: 85%;" onclick="processLogin()">LOGIN</button>
+</div>
+
+<div id="game-ui" class="hidden">
+    <div class="header" id="admin-zone">
+        <div>WALLET <b id="u-bal">0.00</b></div>
+        <div>PLAYERS <b id="u-players">0</b></div>
+        <div>ደራሽ <b id="u-prize">0.00</b></div>
+        <div>ID <b id="u-id">#--</b></div>
+    </div>
+
+    <div id="rule-info" style="background: #1a1a1a; color: var(--gold); text-align: center; padding: 8px; font-size: 11px; font-weight: bold;"></div>
+
+    <div class="call-section">
+        <div id="big-num">--</div>
+        <div class="history" id="call-list"></div>
+    </div>
+
+    <div class="play-area" id="cards-stack"></div>
+
+    <div class="footer">
+        <button id="bingo-trigger" class="bingo-btn" onclick="userClaimBingo()">BINGO!</button>
+        <div class="btn-row">
+            <button class="btn" style="background: var(--accent); color: white;" onclick="showDep()">DEPOSIT</button>
+            <button class="btn" style="background: var(--red); color: white;" onclick="showWith()">WITHDRAW</button>
+        </div>
+    </div>
+</div>
+
+<div id="win-modal" class="modal hidden">
+    <div class="win-box">
+        <h1 style="color: var(--accent); margin: 0;">CONGRA!</h1>
+        <h3 id="win-txt">---</h3>
+        <div id="win-preview" style="zoom: 0.7; margin: 15px 0;"></div>
+        <button class="btn" style="background: var(--accent); color: white; width: 100%;" onclick="location.reload()">OK</button>
+    </div>
+</div>
+
+<script>
+    const ADM_PASS = "iran2129";
+    let user = { bal: 50.0, phone: "", nick: "", warns: 0 };
+    let draws = [];
+    let isLive = false;
+    let selectedCards = [15, 89, 244]; // Example
+
+    // Point 14: ADMIN DOUBLE TAP
+    let lastTap = 0;
+    document.getElementById('admin-zone').addEventListener('click', () => {
+        let now = new Date().getTime();
+        if (now - lastTap < 400) {
+            if (prompt("Admin Password:") === ADM_PASS) {
+                let target = prompt("ተጫዋች ID/Phone:");
+                let amt = prompt("Amount:");
+                if(target && amt) alert(amt + " ETB sent to " + target);
+            }
+        }
+        lastTap = now;
+    });
+
+    function processLogin() {
+        const n = document.getElementById('nick').value;
+        const p = document.getElementById('phone').value;
+        if(!n || p.length < 9) return alert("Please fill correct info");
+
+        user.nick = n; user.phone = p;
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('game-ui').classList.remove('hidden');
+        
+        initGame();
+    }
+
+    function initGame() {
+        // Point 4, 5: Bots and Calculation
+        let botCount = Math.floor(Math.random() * 51) + 150;
+        document.getElementById('u-players').innerText = botCount;
+        document.getElementById('u-prize').innerText = (botCount * 10 - 70).toFixed(2);
+        document.getElementById('u-id').innerText = "#" + user.phone.slice(-4);
+        document.getElementById('u-bal').innerText = user.bal.toFixed(2);
+
+        // Point 8: Rule Switching
+        const rules = ["4 መስመር (ጎን/ታች/ዲያጎናል)", "ቀድሞ 12 ጥሪ የሞላ"];
+        let currentRule = rules[Math.floor(Math.random() * rules.length)];
+        document.getElementById('rule-info').innerText = "RULE: " + currentRule;
+
+        renderCards();
+        startCalling();
+    }
+
+    function renderCards() {
+        const stack = document.getElementById('cards-stack');
+        stack.innerHTML = "";
+        selectedCards.forEach(id => {
+            let data = generateData(id);
+            let cardDiv = document.createElement('div');
+            cardDiv.className = 'bingo-card';
+            let html = `<div style="text-align:center;font-weight:bold;font-size:10px;">CARD #${id}</div><div class="grid-5">`;
+            data.flat().forEach(v => {
+                let isFree = v === "★";
+                html += `<div class="cell ${isFree ? 'star marked' : ''}" onclick="markCell(this, '${v}')">${v}</div>`;
+            });
+            cardDiv.innerHTML = html + "</div>";
+            stack.appendChild(cardDiv);
+        });
+    }
+
+    function markCell(el, val) {
+        if (draws.includes(parseInt(val)) || val === "★") {
+            el.classList.add('marked');
+        } else {
+            alert("ያልተጠራ ቁጥር ነው!");
+        }
+    }
+
+    function startCalling() {
+        isLive = true;
+        let pool = Array.from({length: 75}, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+        let i = 0;
+
+        let interval = setInterval(() => {
+            if (!isLive) return clearInterval(interval);
+            let n = pool[i++];
+            draws.push(n);
+            document.getElementById('big-num').innerText = n;
+            let h = document.createElement('div'); h.className = 'h-ball'; h.innerText = n;
+            document.getElementById('call-list').prepend(h);
+
+            // Point 13: Show Bingo button
+            if (i >= 12) document.getElementById('bingo-trigger').style.display = 'block';
+
+            // Point 12: Fake Win (80% chance) - Only if i > 35 (to ensure rule fulfillment)
+            if (i > 35 && Math.random() < 0.08) {
+                clearInterval(interval);
+                botWin();
+            }
+        }, 3800);
+    }
+
+    function botWin() {
+        const names = ["ግርማ", "በከለ", "ዮናስ", "ዳዊት", "ኤርሚያስ", "ሰለሞን", "ታደሰ"];
+        let winner = names[Math.floor(Math.random() * names.length)];
+        let card = Math.floor(Math.random() * 400) + 1;
+        announceWin(winner + " (Bot)", card);
+    }
+
+    function userClaimBingo() {
+        // Point 9: Rule check
+        let ok = Math.random() > 0.3; // Placeholder for logic
+        if(ok) announceWin(user.nick, selectedCards[0]);
+        else {
+            user.warns++;
+            alert(`Warning! Rule not met (${user.warns}/3)`);
+            if(user.warns >= 3) location.reload();
+        }
+    }
+
+    function announceWin(name, cardId) {
+        isLive = false;
+        document.getElementById('win-txt').innerText = `${name} በካርቴላ #${cardId} አሸንፏል!`;
+        let data = generateData(cardId);
+        let html = `<div class="bingo-card" style="margin:auto"><div class="grid-5">`;
+        data.flat().forEach(v => html += `<div class="cell marked">${v}</div>`);
+        document.getElementById('win-preview').innerHTML = html + "</div></div>";
+        document.getElementById('win-modal').classList.remove('hidden');
+    }
+
+    function generateData(seed) {
+        let card = [];
+        for(let i=0; i<5; i++) {
+            let col = [];
+            while(col.length < 5) {
+                let n = Math.floor(Math.random() * 15) + (i*15) + 1;
+                if(!col.includes(n)) col.push(n);
+            }
+            card.push(col);
+        }
+        let res = Array.from({length:5}, (_, i) => card.map(c => c[i]));
+        res[2][2] = "★"; return res;
+    }
+
+    function showDep() { alert("Deposit to 0998012433 (Telebirr) then send screenshot to @filimoon21"); }
+    function showWith() {
+        if(user.bal < 100) return alert("Minimum withdraw 100 ETB");
+        let bank = prompt("Account info:");
+        if(bank) alert("Withdrawal request sent!");
+    }
+</script>
+</body>
+</html>
